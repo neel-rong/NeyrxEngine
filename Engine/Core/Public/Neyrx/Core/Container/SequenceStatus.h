@@ -3,7 +3,7 @@
 
 
 
-namespace Neyrx::Container
+namespace Neyrx
 {
 	enum class SequenceStatus : uint8_t
 	{

@@ -15,7 +15,7 @@
 
 
 
-namespace Neyrx::Container
+namespace Neyrx
 {
 	// ---- Release policies: what happens to a slot's payload when it is retired --------------------------
 	// NoRelease: do nothing. Slots are constructed once with the buffer and live until it is destroyed.

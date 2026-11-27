@@ -36,3 +36,13 @@ add_subdirectory(Tests)
 
 # Sandbox
 add_subdirectory(Sandbox)
+
+
+# PDB Symbols
+if(MSVC)
+    #Apply /Zi to all targets (core libs + test) in Release
+    add_compile_options($<$<CONFIG:Release>:/Zi>)
+
+    #Apply /DEBUG to all linked executables/DLLs in Release
+    add_link_options($<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
+endif()

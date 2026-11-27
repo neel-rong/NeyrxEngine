@@ -8,7 +8,7 @@
 
 #include "Neyrx/Core/Container/SequenceStatus.h"
 
-namespace Neyrx::Container
+namespace Neyrx
 {
 	// ======================================================================================================
 	// Sliding Reorder Bitmap (consumer-thread only, O(1) mark, word-wise scan/clear)

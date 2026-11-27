@@ -4,133 +4,136 @@
 
 
 
-using namespace Neyrx::Logger;
-
-Logger NX_Logger;
-
-// ==========================================================================================================
-// Logger Back End
-// ==========================================================================================================
-
-void Logger::Initialize()
+namespace Neyrx
 {
-	m_orderedLogWindow.Initialize(&m_loggerThreadRegistry);
-}
 
+	Logger NX_Logger;
 
+	// ==========================================================================================================
+	// Logger Back End
+	// ==========================================================================================================
 
-
-void Logger::AddSink(ILoggerSink* InSink)
-{
-	m_sinks.push_back(InSink);
-}
-
-
-
-
-void Logger::RegisterLogQueue()
-{
-	size_t index = m_QueueIndex.fetch_add(1);
-	if (index >= m_MaxQueueCount)
+	void Logger::Initialize()
 	{
-		std::cerr << "Maximum number of log queues reached. Cannot register more queues." << std::endl;
-		return;
+		m_orderedLogWindow.Initialize(&m_loggerThreadRegistry);
 	}
-	g_threadContext = &m_loggerThreadRegistry.m_threadContexts[index];
-}
 
 
 
 
-bool Logger::IsIdle() const
-{
-	for (const auto& context : m_loggerThreadRegistry.m_threadContexts)
+	void Logger::AddSink(ILoggerSink* InSink)
 	{
-		if (!context.ThreadQueue.IsEmpty())
+		m_sinks.push_back(InSink);
+	}
+
+
+
+
+	void Logger::RegisterLogQueue()
+	{
+		size_t index = m_QueueIndex.fetch_add(1);
+		if (index >= m_MaxQueueCount)
 		{
-			return false;
+			std::cerr << "Maximum number of log queues reached. Cannot register more queues." << std::endl;
+			return;
 		}
+		g_threadContext = &m_loggerThreadRegistry.m_threadContexts[index];
 	}
-	return true;
-}
 
 
 
 
-uint64_t Logger::GetInvertedCount()
-{
-	return m_orderedLogWindow.GetInvertedCount();
-}
-
-
-
-
-uint64_t Logger::GetSkippedCount()
-{
-	return m_orderedLogWindow.GetSkippedCount();
-}
-
-
-
-
-LogThreadContext* Logger::GetLogThreadContext()
-{
-	return g_threadContext;
-}
-
-
-
-
-void Logger::TryAndPublishLogData()
-{
-	const OrderedLogWindow::ConsumePassResult result = m_orderedLogWindow.ConsumePass([&](LogArena& Arena)
+	bool Logger::IsIdle() const
+	{
+		for (const auto& context : m_loggerThreadRegistry.m_threadContexts)
 		{
-			LogPublishState state;
-			for (auto sink : m_sinks)
+			if (!context.ThreadQueue.IsEmpty())
 			{
-				state = sink->Write(Arena);
-
-				if (state != LogPublishState::SUCCESS) assert(false && "Logger Sink failed to publish");
+				return false;
 			}
-
-			return state;
-		});
-
-	switch (result.State)
-	{
-	case LogPublishState::SUCCESS :
-	{
-		break;
-	}
-
-	case LogPublishState::SUCCESS_WITH_MISSING :
-	{
-		NX_TimePoint now = NX_Clock::now();
-		auto timeout = m_orderedLogWindow.GetGapTimeout();
-		auto gapSince = m_orderedLogWindow.GetGapSince();
-
-		if (result.PublishedCount == 0)
-		{
-			m_highResTimer.SleepForMicroseconds(100); // Queues are empty
 		}
-		else
+		return true;
+	}
+
+
+
+
+	uint64_t Logger::GetInvertedCount()
+	{
+		return m_orderedLogWindow.GetInvertedCount();
+	}
+
+
+
+
+	uint64_t Logger::GetSkippedCount()
+	{
+		return m_orderedLogWindow.GetSkippedCount();
+	}
+
+
+
+
+	LogThreadContext* Logger::GetLogThreadContext()
+	{
+		return g_threadContext;
+	}
+
+
+
+
+	void Logger::TryAndPublishLogData()
+	{
+		const OrderedLogWindow::ConsumePassResult result = m_orderedLogWindow.ConsumePass([&](LogArena& Arena)
+			{
+				LogPublishState state;
+				for (auto sink : m_sinks)
+				{
+					state = sink->Write(Arena);
+
+					if (state != LogPublishState::SUCCESS) assert(false && "Logger Sink failed to publish");
+				}
+
+				return state;
+			});
+
+		switch (result.State)
 		{
-			for (int i = 0; i < 16; ++i) _mm_pause();
+		case LogPublishState::SUCCESS:
+		{
+			break;
 		}
-		break;
+
+		case LogPublishState::SUCCESS_WITH_MISSING:
+		{
+			SteadyTimePoint now = SteadyClock::now();
+			auto timeout = m_orderedLogWindow.GetGapTimeout();
+			auto gapSince = m_orderedLogWindow.GetGapSince();
+
+			if (result.PublishedCount == 0)
+			{
+				m_highResTimer.SleepForMicroseconds(100); // Queues are empty
+			}
+			else
+			{
+				for (int i = 0; i < 16; ++i) _mm_pause();
+			}
+			break;
+		}
+
+		case LogPublishState::FAILURE_EMPTY:
+		{
+			m_highResTimer.SleepForMicroseconds(100);
+			break;
+		}
+
+		default:
+		{
+			__debugbreak();
+			assert(false && "Logger: Invalid internal state");
+			break;
+		}
+		}
 	}
 
-	case LogPublishState::FAILURE_EMPTY :
-	{
-		m_highResTimer.SleepForMicroseconds(100);
-		break;
-	}
-
-	default :
-	{
-		__debugbreak();
-		assert(false && "Logger: Invalid internal state");
-		break;
-	}
-	}
 }

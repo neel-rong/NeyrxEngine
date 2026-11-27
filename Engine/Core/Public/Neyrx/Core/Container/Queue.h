@@ -6,7 +6,7 @@
 #include <atomic>
 #include <iostream> // TODO - remove (TEMP)
 
-namespace Neyrx::Container
+namespace Neyrx
 {
 	// ==========================================================
 	// RingBuffer Iterator

@@ -23,7 +23,7 @@
 #include "Neyrx/Core/Container/Queue.h"
 #include "Neyrx/Core/Container/Bitmap.h"
 #include "Neyrx/Core/Container/ReorderBuffer.h"
-#include "Neyrx/Core/Time/NX_Time.h"
+#include "Neyrx/Core/Time/Time.h"
 
 
 #include <stdio.h>			// Temp
@@ -34,7 +34,7 @@
 inline constexpr uint64_t InvalidSequenceNumber = (std::numeric_limits<uint64_t>::max)();
 inline constexpr uint64_t InvalidIndex = (std::numeric_limits<uint64_t>::max)();
 
-inline constexpr std::size_t NumberOfThreads = 6;
+inline constexpr std::size_t NumberOfThreads = 8;
 inline constexpr std::size_t ThreadQueueSize = 16384;
 
 inline constexpr std::size_t g_maxLogArgumentCount = 8;
@@ -50,11 +50,9 @@ static_assert(g_logArenaCapacity >= g_maxLogFormatStringLength + (g_maxStringArg
 	"g_logArenaCapacity exceeded");
 
 
-using namespace Neyrx::Time;
-using namespace Neyrx::Container;
 
 
-namespace Neyrx::Logger
+namespace Neyrx
 {
 	// ==========================================================================================================
 	// Enum Reserve State
@@ -742,7 +740,7 @@ X(Temp)							\
 			ArgumentCount(InArgumentCount),
 			LogSize(InLogSize),
 			StringArgumentCount(InStringArgumentCount),
-			Time(NX_Clock::now())
+			Time(SteadyClock::now())
 		{
 		}
 
@@ -767,7 +765,7 @@ X(Temp)							\
 			LogSize(InLogSize),
 			StringArgumentCount(InStringArgumentCount),
 			ThreadID(std::this_thread::get_id()),
-			Time(NX_Clock::now())
+			Time(SteadyClock::now())
 		{
 			std::size_t index = 0;
 			(StoreArguments(index++, std::forward<Args>(InArguments)), ...);
@@ -834,7 +832,7 @@ X(Temp)							\
 		std::size_t LogSize = 0;
 		std::size_t StringArgumentCount = 0;
 
-		NX_TimePoint Time = NX_Clock::now();
+		SteadyClock::time_point Time = SteadyClock::now();
 	};
 
 
@@ -1032,7 +1030,7 @@ X(Temp)							\
 
 		uint64_t GetSkippedCount();
 		uint64_t GetInvertedCount();
-		NX_TimePoint GetGapSince();
+		SteadyTimePoint GetGapSince();
 		std::chrono::microseconds GetGapTimeout();
 		LogArena& GetLogArena();
 		LogFormatState FormatLogDataToArena(LogData* Data);
@@ -1236,7 +1234,7 @@ X(Temp)							\
 
 					if (seq == InvalidSequenceNumber) { queue.Dequeue(); continue; }
 
-					SequenceStatus status = m_buffer.Insert(seq, std::move(data));
+					SequenceStatus status = m_buffer.Insert(seq, std::move(&data));
 
 					if (status == SequenceStatus::BeyondCapacity)
 					{
@@ -1309,7 +1307,7 @@ X(Temp)							\
 
 			if (bGap)
 			{
-				auto timeNow = NX_Clock::now();
+				auto timeNow = SteadyClock::now();
 
 				if (!m_bGapActive)
 				{
@@ -1343,9 +1341,11 @@ X(Temp)							\
 			{
 				bArenaFull = false;
 
-				m_buffer.DrainWhile([&](uint64_t, LogData& Data)
+				m_buffer.DrainWhile([&](uint64_t, LogData* Data)
 					{
-						const LogFormatState formatState = FormatLogDataToArena(&Data);
+						if (!Data) return false;
+
+						const LogFormatState formatState = FormatLogDataToArena(Data);
 
 						if (formatState == LogFormatState::SUCCESS) return true;
 						if (formatState == LogFormatState::FAILURE_CAPACITY) bArenaFull = true;
@@ -1375,8 +1375,10 @@ X(Temp)							\
 			if (!FlushArena(Publish))
 			{
 				return { LogPublishState::INVALID_INTERNAL_STATE,
-						m_lastPublishedSequence - m_buffer.GetHeadSequence(),
-						false, false };
+					m_lastPublishedSequence - m_buffer.GetHeadSequence(),
+					bGap,
+					bAllEmpty
+				};
 			}
 
 			m_lastPublishedSequence = m_buffer.GetHeadSequence() - 1;
@@ -1385,7 +1387,9 @@ X(Temp)							\
 
 			return { state,
 				m_lastPublishedSequence - m_buffer.GetHeadSequence(),
-				false, false };
+				bGap,
+				bAllEmpty
+			};
 		}
 
 
@@ -1396,7 +1400,7 @@ X(Temp)							\
 		// =====================================
 
 		LoggerThreadRegistry* m_loggerThreadRegistryPtr;
-		ReorderBuffer<LogData, g_OrderedLogCapacity> m_buffer;
+		ReorderBuffer<LogData*, g_OrderedLogCapacity> m_buffer;
 		LogArena m_logArena;
 
 		uint64_t m_maxSeenSequence = InvalidSequenceNumber;
@@ -1406,7 +1410,7 @@ X(Temp)							\
 		uint64_t m_invertedCount = 0;
 
 		bool m_bGapActive = false;
-		NX_TimePoint m_gapSince;
+		SteadyTimePoint m_gapSince;
 
 		static constexpr auto g_gapTimeout = std::chrono::microseconds(200);
 	};

@@ -2,6 +2,7 @@
 build/
 out/
 Intermediate/
+Save/
 
 # Visual Studio
 .vs/

@@ -4,7 +4,7 @@
 #include "Neyrx/Core/Logger/LogDataStructures.h"
 
 
-using namespace Neyrx::Logger;
+using namespace Neyrx;
 
 
 
@@ -71,7 +71,7 @@ uint64_t OrderedLogWindow::GetInvertedCount()
 
 
 
-NX_TimePoint OrderedLogWindow::GetGapSince()
+SteadyTimePoint OrderedLogWindow::GetGapSince()
 {
 	return m_gapSince;
 }

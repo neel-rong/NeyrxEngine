@@ -1,58 +1,52 @@
 #include <conio.h>
-#include <filesystem>
 
 #include "Neyrx/Core/Logger/Logger.h"
 
 
-using namespace Neyrx::Logger;
-
-
-static std::atomic<bool> StopProducer = false;
-static std::atomic<bool> StopConsumer = false;
-
-
-
-void InputLog()
+namespace Neyrx
 {
-	NX_LOG(NX_LOG_TEMP, NX_LOG_INFO, "Hello from thread ID: %d", 1);
-}
 
-void LogWorker()
-{
-	while (!StopConsumer)
+	static std::atomic<bool> StopProducer = false;
+	static std::atomic<bool> StopConsumer = false;
+
+
+	void InputLog()
 	{
-		NX_Logger.TryAndPublishLogData();
+		NX_LOG(NX_LOG_TEMP, NX_LOG_INFO, "Hello from thread ID: %d", 1);
 	}
-}
 
-void Worker()
-{
-	NX_Logger.RegisterLogQueue();
-	while (!StopProducer)
+	void LogWorker()
 	{
-		for (int i = 0; i < 2048; ++i)
+		while (!StopConsumer)
 		{
-			InputLog();
+			NX_Logger.TryAndPublishLogData();
 		}
+	}
 
-		std::this_thread::sleep_for(std::chrono::microseconds(1));
+	void Worker()
+	{
+		NX_Logger.RegisterLogQueue();
+		while (!StopProducer)
+		{
+			for (int i = 0; i < 2048; ++i)
+			{
+				InputLog();
+			}
+
+			std::this_thread::sleep_for(std::chrono::microseconds(1));
+		}
 	}
 }
+
+using namespace Neyrx;
 
 int main()
 {
-	Neyrx::Time::Initialize();
+	Neyrx::InitializeTime();
 
 	std::cout << "Starting Logger Test...\n";
 
 	NX_Logger.Initialize();
-
-	std::filesystem::path root = PROJECT_ROOT_DIR;
-	std::string filestr = root.string().c_str();
-	filestr.append("/Log.txt");
-	const char* file = filestr.c_str();
-	FileSink testSink(file);
-	NX_Logger.AddSink(&testSink);
 
 	std::thread thread1(Worker);
 	std::thread thread2(Worker);
@@ -60,12 +54,12 @@ int main()
 	std::thread thread4(Worker);
 	std::thread thread5(Worker);
 	std::thread thread6(Worker);
-	/*std::thread thread7(Worker);
-	std::thread thread8(Worker);*/
+	std::thread thread7(Worker);
+	std::thread thread8(Worker);
 
 	std::thread thread20(LogWorker);
 
-	std::this_thread::sleep_for(std::chrono::seconds(300));
+	std::this_thread::sleep_for(std::chrono::seconds(60));
 
 	StopProducer = true;
 
@@ -75,8 +69,8 @@ int main()
 	thread4.join();
 	thread5.join();
 	thread6.join();
-	/*thread7.join();
-	thread8.join();*/
+	thread7.join();
+	thread8.join();
 
 	std::cout << "__PRODUCER THREADS JOINED__" << std::endl;
 

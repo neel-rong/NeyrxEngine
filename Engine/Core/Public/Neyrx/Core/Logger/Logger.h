@@ -5,17 +5,18 @@
 #include <thread>
 #include <cassert>
 #include <semaphore>
+#include <memory>
 #include <Windows.h>
 
 #include "Neyrx/Core/Container/Queue.h"
 #include "Neyrx/Core/Logger/LogDataStructures.h"
 #include "Neyrx/Core/Logger/Sink.h"
-#include "Neyrx/Core/Time/NX_HighResTimer.h"
+#include "Neyrx/Core/Time/HighResTimer.h"
 
 #include <iostream>// temp
 #include <stdio.h> // temp
 
-namespace Neyrx::Logger
+namespace Neyrx
 {
 	// ==========================================================================================================
 	// Logger Back End
@@ -25,7 +26,11 @@ namespace Neyrx::Logger
 	{
 	public:
 
-		Logger() : m_loggerThreadRegistry() {}
+		Logger() : m_loggerThreadRegistry()
+		{
+			m_fileSinkPtr.get()->Initialize();
+			AddSink(m_fileSinkPtr.get());
+		}
 
 		// =====================================
 		// Member Functions
@@ -72,7 +77,7 @@ namespace Neyrx::Logger
 				"Argument count exceeded limit of 8");
 
 
-			const NX_TimePoint start = NX_Clock::now();
+			const SteadyTimePoint start = SteadyClock::now();
 
 			uint64_t sequenceNumber = m_globalSequenceNumber.fetch_add(1, std::memory_order_relaxed);
 
@@ -91,7 +96,7 @@ namespace Neyrx::Logger
 				std::cout << "Queue Failed for Seq: " << sequenceNumber << "\n";
 			}
 
-			const NX_TimePoint end = NX_Clock::now();
+			const SteadyTimePoint end = SteadyClock::now();
 
 			const auto& duration = end - start;
 			if (duration > std::chrono::milliseconds(1))
@@ -120,19 +125,24 @@ namespace Neyrx::Logger
 
 		uint64_t PublishCursor_Start = InvalidSequenceNumber;
 		uint64_t PublishCursor_End = InvalidSequenceNumber;
+
+		std::unique_ptr<Win32FileSink> m_fileSinkPtr =
+			std::make_unique<Win32FileSink>();
 	};
+
+	extern Neyrx::Logger NX_Logger;
 };
 
-extern Neyrx::Logger::Logger NX_Logger;
 
 
 
 
-#define NX_LOG_INFO Neyrx::Logger::LogLevel::Info
-#define NX_LOG_WARNING Neyrx::Logger::LogLevel::Warning
-#define NX_LOG_ERROR Neyrx::Logger::LogLevel::Error
-#define NX_LOG_FATAL Neyrx::Logger::LogLevel::Fatal
 
-#define NX_LOG_TEMP Neyrx::Logger::LogCategory::Temp
+#define NX_LOG_INFO Neyrx::LogLevel::Info
+#define NX_LOG_WARNING Neyrx::LogLevel::Warning
+#define NX_LOG_ERROR Neyrx::LogLevel::Error
+#define NX_LOG_FATAL Neyrx::LogLevel::Fatal
 
-#define NX_LOG(CATEGORY, LEVEL, FORMAT, ...)  NX_Logger.QueueMessage<FORMAT>(CATEGORY, LEVEL __VA_OPT__(,) __VA_ARGS__);
+#define NX_LOG_TEMP Neyrx::LogCategory::Temp
+
+#define NX_LOG(CATEGORY, LEVEL, FORMAT, ...)  Neyrx::NX_Logger.QueueMessage<FORMAT>(CATEGORY, LEVEL __VA_OPT__(,) __VA_ARGS__);
