@@ -1,0 +1,39 @@
+
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-ninja",
+      "displayName": "Windows - Ninja Multi-Config",
+      "description": "MSVC with Ninja Multi-Config",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/Intermediate",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "Debug",
+      "configurePreset": "windows-ninja",
+      "configuration": "Debug"
+    },
+    {
+      "name": "Development",
+      "configurePreset": "windows-ninja",
+      "configuration": "Development"
+    },
+    {
+      "name": "Release",
+      "configurePreset": "windows-ninja",
+      "configuration": "Release"
+    }
+  ]
+}

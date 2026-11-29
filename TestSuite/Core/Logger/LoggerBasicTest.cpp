@@ -28,7 +28,7 @@ namespace Neyrx
 		NX_Logger.RegisterLogQueue();
 		while (!StopProducer)
 		{
-			for (int i = 0; i < 2048; ++i)
+			for (int i = 0; i < 3072; ++i)
 			{
 				InputLog();
 			}

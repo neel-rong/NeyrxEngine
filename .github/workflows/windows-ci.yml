@@ -1,0 +1,36 @@
+
+name: Neyrx Windows CI
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-2025
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake
+        run: cmake --preset windows-ninja
+
+      - name: Build Release
+        run: cmake --build Intermediate --config Release --parallel
+
+      - name: Run Tests
+        run: ctest --test-dir Intermediate -C Release --output-on-failure

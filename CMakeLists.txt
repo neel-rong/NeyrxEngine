@@ -1,11 +1,10 @@
+
 cmake_minimum_required(VERSION 3.25)
 
 # Build configurations
 set(
     CMAKE_CONFIGURATION_TYPES
-    Debug
-    Development
-    Release
+    "Debug;Development;Release"
     CACHE STRING "Available build configurations"
     FORCE
 )
@@ -22,27 +21,43 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Build output directories
-set(NEYRX_BUILD_DIR ${CMAKE_SOURCE_DIR}/Build)
+set(NEYRX_BUILD_DIR "${CMAKE_SOURCE_DIR}/Build")
 
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${NEYRX_BUILD_DIR}/Bin)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${NEYRX_BUILD_DIR}/Bin)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${NEYRX_BUILD_DIR}/Lib)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${NEYRX_BUILD_DIR}/Bin")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${NEYRX_BUILD_DIR}/Bin")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${NEYRX_BUILD_DIR}/Lib")
+
+# MSVC configuration flags
+if(MSVC)
+
+    # Debug
+    add_compile_options(
+        "$<$<CONFIG:Debug>:/Zi>"
+    )
+
+    add_link_options(
+        "$<$<CONFIG:Debug>:/DEBUG>"
+    )
+
+    # Development
+    add_compile_options(
+        "$<$<CONFIG:Development>:/O2>"
+        "$<$<CONFIG:Development>:/Zi>"
+    )
+
+    add_link_options(
+        "$<$<CONFIG:Development>:/DEBUG>"
+        "$<$<CONFIG:Development>:/OPT:REF>"
+        "$<$<CONFIG:Development>:/OPT:ICF>"
+    )
+
+endif()
 
 # Engine
 add_subdirectory(Engine)
 
 # Tests
-add_subdirectory(Tests)
+add_subdirectory(TestSuite)
 
 # Sandbox
 add_subdirectory(Sandbox)
-
-
-# PDB Symbols
-if(MSVC)
-    #Apply /Zi to all targets (core libs + test) in Release
-    add_compile_options($<$<CONFIG:Release>:/Zi>)
-
-    #Apply /DEBUG to all linked executables/DLLs in Release
-    add_link_options($<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
-endif()
